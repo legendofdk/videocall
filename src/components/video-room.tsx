@@ -106,6 +106,7 @@ export function VideoRoom({ roomId }: { roomId: string }) {
   const [status, setStatus] = useState("Connecting...");
   const [isMicEnabled, setIsMicEnabled] = useState(true);
   const [isCameraEnabled, setIsCameraEnabled] = useState(true);
+  const [copiedState, setCopiedState] = useState<"idle" | "copied" | "failed">("idle");
 
   const isConfigured = useMemo(
     () =>
@@ -115,6 +116,14 @@ export function VideoRoom({ roomId }: { roomId: string }) {
       ),
     [],
   );
+
+  const shareUrl = useMemo(() => {
+    if (typeof window === "undefined") {
+      return "";
+    }
+
+    return `${window.location.origin}/room/${encodeURIComponent(roomId)}`;
+  }, [roomId]);
 
   async function leaveRoom() {
     const channel = channelRef.current;
@@ -197,6 +206,23 @@ export function VideoRoom({ roomId }: { roomId: string }) {
       syncLocalTrackState("video", next);
       return next;
     });
+  }
+
+  async function copyRoomLink() {
+    if (!shareUrl) {
+      setCopiedState("failed");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedState("copied");
+      window.setTimeout(() => {
+        setCopiedState("idle");
+      }, 2000);
+    } catch {
+      setCopiedState("failed");
+    }
   }
 
   async function sendSignal(payload: SignalPayload) {
@@ -502,6 +528,13 @@ export function VideoRoom({ roomId }: { roomId: string }) {
             </span>
           </div>
           <div className={styles.controls}>
+            <button className={styles.controlButton} type="button" onClick={copyRoomLink}>
+              {copiedState === "copied"
+                ? "Copied"
+                : copiedState === "failed"
+                  ? "Copy failed"
+                  : "Copy link"}
+            </button>
             <button
               className={isMicEnabled ? styles.controlButton : styles.controlButtonMuted}
               type="button"
